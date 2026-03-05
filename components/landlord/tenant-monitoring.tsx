@@ -27,7 +27,7 @@ interface TenantData {
     }[]
     tenant: {
         name: string
-        full_name?: string
+        fullname?: string
     }
 }
 
@@ -57,7 +57,7 @@ export function TenantMonitoring({ landlordId }: TenantMonitoringProps) {
                     ),
                     tenant:profiles!rentals_tenant_id_fkey (
                         name,
-                        full_name
+                        fullname
                     )
                 `)
                 .eq('landlord_id', landlordId)
@@ -170,7 +170,7 @@ export function TenantMonitoring({ landlordId }: TenantMonitoringProps) {
 
                                 return (
                                     <TableRow key={`${t.tenant_id}-${idx}`}>
-                                        <TableCell className="font-medium">{t.tenant?.full_name || t.tenant?.name || t.tenant_id}</TableCell>
+                                        <TableCell className="font-medium">{t.tenant?.fullname || t.tenant?.name || t.tenant_id}</TableCell>
                                         <TableCell>{t.property?.title}</TableCell>
                                         <TableCell>₦{totalPaid.toLocaleString()}</TableCell>
                                         <TableCell>{lastPayment}</TableCell>

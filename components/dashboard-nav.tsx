@@ -151,12 +151,6 @@ export function DashboardNav({ className, userRole, isVerified, ...props }: Dash
             roles: ["landlord", "tenant", "service_provider"],
         },
         {
-            title: "Notifications",
-            href: "/notifications",
-            icon: Bell,
-            roles: ["landlord", "tenant", "service_provider"],
-        },
-        {
             title: "Settings",
             href: "/settings",
             icon: Settings,

@@ -57,6 +57,7 @@ export function SiteHeader({ hideNav = false }: SiteHeaderProps) {
                 }
             } catch (error: any) {
                 if (error.name === 'AbortError' || error.message === 'Fetch is aborted') return
+                if (error.name === 'AuthSessionMissingError') return
                 console.error("Error fetching profile:", JSON.stringify(error, null, 2))
             }
         }

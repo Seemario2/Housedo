@@ -42,7 +42,7 @@ export default function WithdrawalsPage() {
 
             const profile = await getProfile()
             if (profile) {
-                setLandlordName(profile.full_name)
+                setLandlordName(profile.fullname)
             }
         } catch (error) {
             console.error("Error fetching data:", error)

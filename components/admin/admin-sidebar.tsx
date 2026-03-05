@@ -39,7 +39,6 @@ export function AdminSidebar() {
         { title: "Disputes & Complaints", href: "/admin/disputes", icon: MessageSquare },
         { title: "System Settings", href: "/admin/settings", icon: Settings },
         { title: "Logs & Security", href: "/admin/logs", icon: ShieldAlert },
-        { title: "Notifications", href: "/admin/notifications", icon: Bell },
     ]
 
     const handleLogout = async () => {
