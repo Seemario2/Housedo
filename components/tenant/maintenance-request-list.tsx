@@ -7,7 +7,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { MaintenanceRequest } from "@/types/maintenance"
-import { Loader2, MessageSquare } from "lucide-react"
+import { Loader2, MessageSquare, ImageIcon, XCircle, X } from "lucide-react"
+import { Dialog, DialogContent } from "@/components/ui/dialog"
 
 interface MaintenanceRequestListProps {
     tenantId: string
@@ -17,6 +18,8 @@ interface MaintenanceRequestListProps {
 export function MaintenanceRequestList({ tenantId, refreshKey }: MaintenanceRequestListProps) {
     const [requests, setRequests] = useState<any[]>([])
     const [loading, setLoading] = useState(true)
+    const [selectedImage, setSelectedImage] = useState<string | null>(null)
+    const [cancellingId, setCancellingId] = useState<string | null>(null)
 
     useEffect(() => {
         const fetchRequests = async () => {
@@ -26,6 +29,10 @@ export function MaintenanceRequestList({ tenantId, refreshKey }: MaintenanceRequ
                 .select(`
                     *, 
                     rental:rentals(id),
+                    images:request_images (
+                        id,
+                        image_url
+                    ),
                     assignments:repair_assignments(
                         status,
                         provider:service_providers(full_name, phone, category)
@@ -54,6 +61,28 @@ export function MaintenanceRequestList({ tenantId, refreshKey }: MaintenanceRequ
                 No maintenance requests found.
             </div>
         )
+    }
+
+    const cancelRequest = async (requestId: string) => {
+        if (!confirm("Are you sure you want to cancel this request?")) return
+
+        setCancellingId(requestId)
+        const { error } = await supabase
+            .from('maintenance_requests')
+            .update({ status: 'cancelled' })
+            .eq('id', requestId)
+            .eq('tenant_id', tenantId)
+
+        setCancellingId(null)
+
+        if (error) {
+            console.error("Error cancelling request:", error)
+            alert("Failed to cancel request.")
+        } else {
+            setRequests(requests.map(req =>
+                req.id === requestId ? { ...req, status: 'cancelled' } : req
+            ))
+        }
     }
 
     const getStatusVariant = (status: string) => {
@@ -85,6 +114,29 @@ export function MaintenanceRequestList({ tenantId, refreshKey }: MaintenanceRequ
                     <CardContent className="space-y-4">
                         <p className="text-sm">{request.description}</p>
 
+                        {request.images && request.images.length > 0 && (
+                            <div className="mb-4">
+                                <div className="text-xs font-semibold mb-2 flex items-center gap-1 text-muted-foreground uppercase">
+                                    <ImageIcon className="h-3 w-3" /> Images
+                                </div>
+                                <div className="flex flex-wrap gap-2">
+                                    {request.images.map((img: any) => (
+                                        <div
+                                            key={img.id}
+                                            className="relative h-20 w-20 rounded-md overflow-hidden border cursor-pointer hover:opacity-80 transition-opacity"
+                                            onClick={() => setSelectedImage(img.image_url)}
+                                        >
+                                            <img
+                                                src={img.image_url}
+                                                alt="Maintenance"
+                                                className="object-cover w-full h-full"
+                                            />
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
                         {/* Display Assigned Provider Info */}
                         {request.assignments && request.assignments.length > 0 && request.assignments[0].provider && (
                             <div className="bg-blue-50/50 border border-blue-100 p-3 rounded-md text-sm">
@@ -108,20 +160,54 @@ export function MaintenanceRequestList({ tenantId, refreshKey }: MaintenanceRequ
                             </div>
                         )}
 
-                        <div className="flex justify-between items-center">
+                        <div className="flex justify-between items-center mt-4">
                             <div className="text-xs text-muted-foreground">
                                 Priority: <span className="capitalize font-medium">{request.priority}</span>
                             </div>
-                            <Button variant="outline" size="sm" asChild>
-                                <Link href={`/dashboard?tab=Chat&rentalId=${request.rental_id}`}>
-                                    <MessageSquare className="mr-2 h-4 w-4" />
-                                    Message Landlord
-                                </Link>
-                            </Button>
+                            <div className="flex gap-2">
+                                {request.status === 'pending' && (
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        className="text-destructive hover:bg-destructive/10 border-destructive/20"
+                                        onClick={() => cancelRequest(request.id)}
+                                        disabled={cancellingId === request.id}
+                                    >
+                                        {cancellingId === request.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <XCircle className="mr-2 h-4 w-4" />}
+                                        Cancel Request
+                                    </Button>
+                                )}
+                                <Button variant="outline" size="sm" asChild>
+                                    <Link href={`/dashboard?tab=Chat&rentalId=${request.rental_id}`}>
+                                        <MessageSquare className="mr-2 h-4 w-4" />
+                                        Message Landlord
+                                    </Link>
+                                </Button>
+                            </div>
                         </div>
                     </CardContent>
                 </Card>
             ))}
+
+            <Dialog open={!!selectedImage} onOpenChange={(open) => !open && setSelectedImage(null)}>
+                <DialogContent className="max-w-4xl p-0 overflow-hidden bg-black/90 border-none">
+                    <div className="relative flex items-center justify-center p-4 min-h-[50vh]">
+                        <button
+                            className="absolute top-4 right-4 z-50 rounded-full bg-white/20 p-2 text-white hover:bg-white/40 transition-colors"
+                            onClick={() => setSelectedImage(null)}
+                        >
+                            <X className="h-5 w-5" />
+                        </button>
+                        {selectedImage && (
+                            <img
+                                src={selectedImage}
+                                alt="Maintenance Large View"
+                                className="max-h-[85vh] max-w-full object-contain shadow-2xl"
+                            />
+                        )}
+                    </div>
+                </DialogContent>
+            </Dialog>
         </div>
     )
 }

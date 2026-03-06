@@ -4,6 +4,7 @@ import { useState, useEffect } from "react"
 import { supabase } from "@/lib/supabase"
 import { ChatPanel } from "@/components/landlord/chat-panel"
 import { TenantChatPanel } from "@/components/tenant/tenant-chat-panel"
+import { ProviderChatPanel } from "@/components/provider/provider-chat-panel"
 
 export default function MessagesPage() {
     const [user, setUser] = useState<{ id: string; role: string } | null>(null)
@@ -50,6 +51,8 @@ export default function MessagesPage() {
             </div>
             {user.role === 'landlord' ? (
                 <ChatPanel landlordId={user.id} />
+            ) : user.role === 'service_provider' ? (
+                <ProviderChatPanel providerId={user.id} />
             ) : (
                 <TenantChatPanel tenantId={user.id} />
             )}

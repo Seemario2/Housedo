@@ -118,17 +118,16 @@ export default function WalletPage() {
                         setWallet(walletData)
                     }
 
-                    // Fetch recent transactions
-                    const { data: billsData } = await supabase
-                        .from('bills')
-                        .select('*, rental:rentals!inner(property:properties(title))')
-                        .eq('rental.tenant_id', user.id)
-                        .order('updated_at', { ascending: false })
+                    // Fetch recent true payment transactions
+                    const { data: txData } = await supabase
+                        .from('payments')
+                        .select('*, bill:bills(type, rental:rentals(property:properties(title)))')
+                        .order('created_at', { ascending: false })
                         .limit(10)
                         .abortSignal(signal)
 
                     if (!signal.aborted) {
-                        setTransactions(billsData || [])
+                        setTransactions(txData || [])
                     }
                 }
             } catch (error) {
@@ -215,9 +214,7 @@ export default function WalletPage() {
                                     <FundWalletForm userId={profile?.id} email={profile?.email} />
                                 </DialogContent>
                             </Dialog>
-                            <Button variant="outline" className="w-full border-white/20 text-white hover:bg-white/10 font-bold">
-                                Withdraw Funds
-                            </Button>
+
                         </div>
                     </CardContent>
                 </Card>
@@ -244,23 +241,25 @@ export default function WalletPage() {
                                 {transactions.map((tx) => (
                                     <div key={tx.id} className="flex items-center justify-between p-2 hover:bg-gray-50 dark:hover:bg-gray-900 rounded-lg transition-colors">
                                         <div className="flex items-center gap-4">
-                                            <div className={`h-10 w-10 rounded-full flex items-center justify-center ${tx.status === 'paid' ? 'bg-green-100 dark:bg-green-950/50' : 'bg-orange-100 dark:bg-orange-950/50'
+                                            <div className={`h-10 w-10 rounded-full flex items-center justify-center ${tx.status === 'success' ? 'bg-green-100 dark:bg-green-950/50' : 'bg-orange-100 dark:bg-orange-950/50'
                                                 }`}>
-                                                {tx.status === 'paid' ?
+                                                {tx.status === 'success' ?
                                                     <ArrowDownLeft className="h-5 w-5 text-green-600 dark:text-green-400" /> :
                                                     <ArrowUpRight className="h-5 w-5 text-orange-600 dark:text-orange-400" />
                                                 }
                                             </div>
                                             <div>
-                                                <p className="text-sm font-semibold text-gray-900 dark:text-white capitalize">{tx.type} - {tx.rental.property.title}</p>
-                                                <p className="text-xs text-muted-foreground">{new Date(tx.updated_at).toLocaleDateString()}</p>
+                                                <p className="text-sm font-semibold text-gray-900 dark:text-white capitalize">
+                                                    Payment - {tx.bill?.rental?.property?.title || 'Property'}
+                                                </p>
+                                                <p className="text-xs text-muted-foreground">{new Date(tx.created_at).toLocaleDateString()}</p>
                                             </div>
                                         </div>
                                         <div className="text-right">
-                                            <p className={`text-sm font-bold ${tx.status === 'paid' ? 'text-gray-900 dark:text-white' : 'text-orange-600'}`}>
-                                                {tx.status === 'paid' ? '+' : '-'} ₦{tx.amount?.toLocaleString()}
+                                            <p className={`text-sm font-bold ${tx.status === 'success' ? 'text-gray-900 dark:text-white' : 'text-orange-600'}`}>
+                                                {tx.status === 'success' ? '+' : '-'} ₦{tx.amount?.toLocaleString()}
                                             </p>
-                                            <Badge variant={tx.status === 'paid' ? 'secondary' : 'outline'} className="text-[10px] h-4 mt-1">
+                                            <Badge variant={tx.status === 'success' ? 'secondary' : 'outline'} className="text-[10px] h-4 mt-1">
                                                 {tx.status}
                                             </Badge>
                                         </div>

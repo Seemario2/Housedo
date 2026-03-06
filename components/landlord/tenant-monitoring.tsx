@@ -49,8 +49,9 @@ export function TenantMonitoring({ landlordId }: TenantMonitoringProps) {
                     tenant_id,
                     rent_amount,
                     status,
-                    property:properties (
-                        title
+                    property:properties!inner (
+                        title,
+                        landlord_id
                     ),
                     bills (
                         payments (amount, status, created_at)
@@ -60,7 +61,7 @@ export function TenantMonitoring({ landlordId }: TenantMonitoringProps) {
                         fullname
                     )
                 `)
-                .eq('landlord_id', landlordId)
+                .eq('properties.landlord_id', landlordId)
                 .eq('status', 'approved')
 
             if (signal) {
@@ -105,7 +106,6 @@ export function TenantMonitoring({ landlordId }: TenantMonitoringProps) {
                         event: '*',
                         schema: 'public',
                         table: 'rentals',
-                        filter: `landlord_id=eq.${landlordId}`,
                     },
                     () => fetchTenants(controller.signal)
                 )
@@ -115,7 +115,6 @@ export function TenantMonitoring({ landlordId }: TenantMonitoringProps) {
                         event: '*',
                         schema: 'public',
                         table: 'payments',
-                        filter: `landlord_id=eq.${landlordId}`,
                     },
                     () => fetchTenants(controller.signal)
                 )

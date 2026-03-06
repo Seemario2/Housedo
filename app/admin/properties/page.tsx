@@ -34,24 +34,20 @@ export default function AdminPropertiesPage() {
     const [loading, setLoading] = useState(true)
     const [searchTerm, setSearchTerm] = useState("")
 
-    const fetchProperties = async () => {
+    // Pagination state
+    const [page, setPage] = useState(1)
+    const [totalPages, setTotalPages] = useState(1)
+    const PAGE_SIZE = 12
+
+    const fetchProperties = async (currentPage = 1) => {
         setLoading(true)
         try {
-            const { data, error } = await supabase
-                .from('properties')
-                .select(`
-                    *,
-                    landlord:profiles (name, email),
-                    rentals (
-                        id,
-                        status,
-                        tenant:profiles (name)
-                    )
-                `)
-                .order('created_at', { ascending: false })
+            const res = await fetch(`/api/admin/properties?page=${currentPage}&limit=${PAGE_SIZE}`)
+            if (!res.ok) throw new Error("Failed to fetch properties")
+            const data = await res.json()
 
-            if (error) throw error
-            setProperties(data || [])
+            setProperties(data.properties || [])
+            setTotalPages(data.totalPages || 1)
         } catch (error) {
             console.error("Error fetching properties:", error)
         } finally {
@@ -60,8 +56,27 @@ export default function AdminPropertiesPage() {
     }
 
     useEffect(() => {
-        fetchProperties()
-    }, [])
+        fetchProperties(page)
+    }, [page])
+
+    const handleSuspend = async (propertyId: string, currentStatus: string) => {
+        const isSuspending = currentStatus !== 'suspended'
+        if (!confirm(`Are you sure you want to ${isSuspending ? 'suspend' : 'activate'} this property listing?`)) return
+
+        try {
+            const res = await fetch('/api/admin/properties/suspend', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ propertyId, suspend: isSuspending })
+            })
+            if (!res.ok) throw new Error("Failed to update status")
+
+            alert(`Property ${isSuspending ? 'suspended' : 'activated'}.`)
+            fetchProperties(page)
+        } catch (error: any) {
+            alert(error.message)
+        }
+    }
 
     const filteredProperties = properties.filter(p =>
         p.title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -135,8 +150,8 @@ export default function AdminPropertiesPage() {
                                                     <User className="h-4 w-4" /> Owner Details
                                                 </DropdownMenuItem>
                                                 <DropdownMenuSeparator />
-                                                <DropdownMenuItem className="gap-2 cursor-pointer text-red-600 focus:text-red-600">
-                                                    <Ban className="h-4 w-4" /> Suspend Listing
+                                                <DropdownMenuItem className="gap-2 cursor-pointer text-orange-600 focus:text-orange-600" onClick={() => handleSuspend(property.id, property.status)}>
+                                                    <Ban className="h-4 w-4" /> {property.status === 'suspended' ? 'Activate Listing' : 'Suspend Listing'}
                                                 </DropdownMenuItem>
                                             </DropdownMenuContent>
                                         </DropdownMenu>
@@ -173,6 +188,32 @@ export default function AdminPropertiesPage() {
                     })
                 )}
             </div>
+
+            {!loading && totalPages > 1 && (
+                <div className="flex items-center justify-between pt-6 border-t border-gray-100 dark:border-gray-800">
+                    <p className="text-sm text-muted-foreground hidden md:block">
+                        Showing page {page} of {totalPages}
+                    </p>
+                    <div className="flex gap-2 w-full md:w-auto justify-center md:justify-end">
+                        <Button
+                            variant="outline"
+                            onClick={() => setPage(p => Math.max(1, p - 1))}
+                            disabled={page === 1}
+                            className="w-24 bg-white dark:bg-gray-950 shadow-sm rounded-xl"
+                        >
+                            Previous
+                        </Button>
+                        <Button
+                            variant="outline"
+                            onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                            disabled={page === totalPages}
+                            className="w-24 bg-white dark:bg-gray-950 shadow-sm rounded-xl"
+                        >
+                            Next
+                        </Button>
+                    </div>
+                </div>
+            )}
         </div>
     )
 }

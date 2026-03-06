@@ -42,26 +42,12 @@ export default function AdminKYCPage() {
     const fetchVerifications = async () => {
         setLoading(true)
         try {
-            // 1. Fetch Tenant KYCs
-            const { data: tenantData } = await supabase
-                .from('tenant_kyc')
-                .select(`
-                    *,
-                    tenant:profiles (name, email)
-                `)
-                .order('created_at', { ascending: false })
-            setTenants(tenantData || [])
+            const res = await fetch('/api/admin/kyc')
+            if (!res.ok) throw new Error("Failed to fetch verifications")
 
-            // 2. Fetch Provider Approvals
-            const { data: providerData } = await supabase
-                .from('service_providers')
-                .select(`
-                    *,
-                    user:profiles (name, email)
-                `)
-                .order('created_at', { ascending: false })
-            setProviders(providerData || [])
-
+            const data = await res.json()
+            setTenants(data.tenants || [])
+            setProviders(data.providers || [])
         } catch (error) {
             console.error("Error fetching verifications:", error)
         } finally {
@@ -76,30 +62,22 @@ export default function AdminKYCPage() {
     const handleTenantReview = async (kyc: any, status: 'approved' | 'rejected') => {
         setProcessingId(kyc.id)
         try {
-            // Updated directly via supabase for speed in this implementation
-            const { error: kycError } = await supabase
-                .from('tenant_kyc')
-                .update({
+            const res = await fetch('/api/admin/kyc/process', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    id: kyc.id,
+                    type: 'tenant',
                     status,
-                    rejection_reason: status === 'rejected' ? rejectionReason : null,
-                    reviewed_by: (await supabase.auth.getUser()).data.user?.id
+                    userId: kyc.tenant_id,
+                    rejectionReason: status === 'rejected' ? rejectionReason : undefined
                 })
-                .eq('id', kyc.id)
+            })
 
-            if (kycError) throw kycError
+            const data = await res.json()
+            if (!res.ok) throw new Error(data.error || "Failed to update status")
 
-            // Also update the profile verification status
-            const { error: profileError } = await supabase
-                .from('profiles')
-                .update({
-                    is_verified: status === 'approved',
-                    verification_status: status
-                })
-                .eq('id', kyc.tenant_id)
-
-            if (profileError) throw profileError
-
-            alert(`Tenant KYC ${status} successfully`)
+            alert(data.message)
             fetchVerifications()
             setRejectionReason("")
         } catch (error: any) {
@@ -112,25 +90,21 @@ export default function AdminKYCPage() {
     const handleProviderReview = async (provider: any, status: 'approved' | 'rejected') => {
         setProcessingId(provider.id)
         try {
-            const { error: providerError } = await supabase
-                .from('service_providers')
-                .update({ approval_status: status })
-                .eq('id', provider.id)
-
-            if (providerError) throw providerError
-
-            // Also update the profile verification status for providers
-            const { error: profileError } = await supabase
-                .from('profiles')
-                .update({
-                    is_verified: status === 'approved',
-                    verification_status: status
+            const res = await fetch('/api/admin/kyc/process', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    id: provider.id,
+                    type: 'provider',
+                    status,
+                    userId: provider.user_id
                 })
-                .eq('id', provider.user_id)
+            })
 
-            if (profileError) throw profileError
+            const data = await res.json()
+            if (!res.ok) throw new Error(data.error || "Failed to update status")
 
-            alert(`Provider ${status} successfully`)
+            alert(data.message)
             fetchVerifications()
         } catch (error: any) {
             alert(error.message || "Failed to update status")
@@ -344,6 +318,7 @@ export default function AdminKYCPage() {
                                                                         className="text-green-600 h-8 px-2"
                                                                         onClick={() => handleProviderReview(p, 'approved')}
                                                                         disabled={processingId === p.id}
+                                                                        title="Approve immediately"
                                                                     >
                                                                         <CheckCircle className="h-4 w-4" />
                                                                     </Button>
@@ -353,12 +328,92 @@ export default function AdminKYCPage() {
                                                                         className="text-red-600 h-8 px-2"
                                                                         onClick={() => handleProviderReview(p, 'rejected')}
                                                                         disabled={processingId === p.id}
+                                                                        title="Reject immediately"
                                                                     >
                                                                         <XCircle className="h-4 w-4" />
                                                                     </Button>
                                                                 </>
                                                             )}
-                                                            <Button variant="outline" size="sm" className="h-8">Details</Button>
+                                                            <Dialog>
+                                                                <DialogTrigger asChild>
+                                                                    <Button variant="outline" size="sm" className="h-8 gap-1">
+                                                                        <Eye className="h-3 w-3" /> Details
+                                                                    </Button>
+                                                                </DialogTrigger>
+                                                                <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto w-full">
+                                                                    <DialogHeader>
+                                                                        <DialogTitle>Provider Profile: {p.user?.name}</DialogTitle>
+                                                                        <DialogDescription>Review professional qualifications and details.</DialogDescription>
+                                                                    </DialogHeader>
+
+                                                                    <div className="grid md:grid-cols-2 gap-6 py-4">
+                                                                        <div className="space-y-4">
+                                                                            <h4 className="font-semibold border-b pb-2">Business Information</h4>
+                                                                            <div className="grid grid-cols-1 gap-2 text-sm">
+                                                                                <div className="flex flex-col">
+                                                                                    <span className="text-muted-foreground text-xs">Business Name</span>
+                                                                                    <span className="font-medium">{p.business_name || p.user?.name}</span>
+                                                                                </div>
+                                                                                <div className="flex flex-col mt-2">
+                                                                                    <span className="text-muted-foreground text-xs">Primary Category</span>
+                                                                                    <Badge variant="secondary" className="w-fit mt-1">{p.category}</Badge>
+                                                                                </div>
+                                                                                <div className="flex flex-col mt-2">
+                                                                                    <span className="text-muted-foreground text-xs">Experience</span>
+                                                                                    <span>{p.experience_years} Years</span>
+                                                                                </div>
+                                                                            </div>
+                                                                        </div>
+
+                                                                        <div className="space-y-4">
+                                                                            <h4 className="font-semibold border-b pb-2">Contact Details</h4>
+                                                                            <div className="grid grid-cols-1 gap-2 text-sm">
+                                                                                <div className="flex flex-col">
+                                                                                    <span className="text-muted-foreground text-xs">Email</span>
+                                                                                    <span>{p.user?.email}</span>
+                                                                                </div>
+                                                                                <div className="flex flex-col mt-2">
+                                                                                    <span className="text-muted-foreground text-xs">Phone</span>
+                                                                                    <span>{p.phone || 'Not provided'}</span>
+                                                                                </div>
+                                                                                <div className="flex flex-col mt-2">
+                                                                                    <span className="text-muted-foreground text-xs">Address / Service Area</span>
+                                                                                    <span>{p.address || 'Not provided'}</span>
+                                                                                </div>
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+
+                                                                    <div className="space-y-2 mt-2">
+                                                                        <h4 className="font-semibold border-b pb-2 text-sm">Skills & Description</h4>
+                                                                        <p className="text-sm bg-muted p-3 rounded-md min-h-[80px]">
+                                                                            {p.skills || 'No detailed description provided by the applicant.'}
+                                                                        </p>
+                                                                    </div>
+
+                                                                    <DialogFooter className="mt-6 border-t pt-4">
+                                                                        <Button variant="ghost" onClick={() => { }}>Close</Button>
+                                                                        {p.approval_status === 'pending' && (
+                                                                            <div className="flex gap-2">
+                                                                                <Button
+                                                                                    variant="destructive"
+                                                                                    onClick={() => handleProviderReview(p, 'rejected')}
+                                                                                    disabled={processingId === p.id}
+                                                                                >
+                                                                                    Reject
+                                                                                </Button>
+                                                                                <Button
+                                                                                    className="bg-green-600 hover:bg-green-700"
+                                                                                    onClick={() => handleProviderReview(p, 'approved')}
+                                                                                    disabled={processingId === p.id}
+                                                                                >
+                                                                                    Approve Provider
+                                                                                </Button>
+                                                                            </div>
+                                                                        )}
+                                                                    </DialogFooter>
+                                                                </DialogContent>
+                                                            </Dialog>
                                                         </div>
                                                     </td>
                                                 </tr>

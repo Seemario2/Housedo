@@ -68,7 +68,7 @@ export default function TenantApplyPage() {
                     }
                 }
             } catch (err: any) {
-                if (err.name === 'AbortError' || err.message === 'Fetch is aborted') return
+                if (err?.name === 'AbortError' || err?.message?.includes('aborted') || err?.message?.includes('AbortError')) return
                 console.error("Error fetching data:", err)
                 setError("Failed to load property details")
             } finally {

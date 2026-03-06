@@ -63,9 +63,29 @@ export default function AdminUsersPage() {
         u.email?.toLowerCase().includes(searchTerm.toLowerCase())
     )
 
-    const handleSuspend = async (userId: string, isSuspended: boolean) => {
-        // Mocking suspension - would typically need a 'suspended' column in profiles
-        alert(`User ${userId} suspension set to: ${!isSuspended}`)
+    const handleSuspend = async (userId: string, currentStatus: string) => {
+        const isSuspending = currentStatus !== 'suspended'
+        if (!confirm(`Are you sure you want to ${isSuspending ? 'suspend' : 'activate'} this user?`)) return
+
+        try {
+            const res = await fetch(`/api/admin/users/${userId}/suspend`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ suspend: isSuspending, status: isSuspending ? 'suspended' : 'active' })
+            })
+
+            if (!res.ok) throw new Error("Failed to update user status")
+
+            alert(`User successfully ${isSuspending ? 'suspended' : 'activated'}.`)
+            fetchUsers(activeTab)
+        } catch (error: any) {
+            alert(error.message)
+        }
+    }
+
+    const handleDelete = async (userId: string) => {
+        if (!confirm("Are you sure you want to PERMANENTLY delete this user? This action cannot be undone.")) return
+        alert("Account deletion is restricted for data integrity. Please contact system admin.")
     }
 
     return (
@@ -156,14 +176,19 @@ export default function AdminUsersPage() {
                                                 </Badge>
                                             </td>
                                             <td className="px-6 py-4">
-                                                <div className="flex items-center gap-2">
-                                                    <div className={cn(
-                                                        "h-2 w-2 rounded-full",
-                                                        user.is_verified ? "bg-green-500" : "bg-yellow-500 shadow-sm"
-                                                    )} />
-                                                    <span className="text-xs">
-                                                        {user.is_verified ? "Verified" : "Pending KYC"}
-                                                    </span>
+                                                <div className="flex flex-col gap-1">
+                                                    <div className="flex items-center gap-2">
+                                                        <div className={cn(
+                                                            "h-2 w-2 rounded-full",
+                                                            user.is_verified ? "bg-green-500" : "bg-yellow-500 shadow-sm"
+                                                        )} />
+                                                        <span className="text-xs">
+                                                            {user.is_verified ? "Verified" : "Pending KYC"}
+                                                        </span>
+                                                    </div>
+                                                    {user.status === 'suspended' && (
+                                                        <Badge variant="destructive" className="text-[10px] w-fit">Suspended</Badge>
+                                                    )}
                                                 </div>
                                             </td>
                                             <td className="px-6 py-4 text-xs">
@@ -186,12 +211,12 @@ export default function AdminUsersPage() {
                                                         </DropdownMenuItem>
                                                         <DropdownMenuSeparator />
                                                         <DropdownMenuItem
-                                                            className="gap-2 cursor-pointer text-red-600 focus:text-red-600"
-                                                            onClick={() => handleSuspend(user.id, false)}
+                                                            className="gap-2 cursor-pointer text-orange-600 focus:text-orange-600"
+                                                            onClick={() => handleSuspend(user.id, user.status)}
                                                         >
-                                                            <Ban className="h-4 w-4" /> Suspend Account
+                                                            <Ban className="h-4 w-4" /> {user.status === 'suspended' ? 'Activate Account' : 'Suspend Account'}
                                                         </DropdownMenuItem>
-                                                        <DropdownMenuItem className="gap-2 cursor-pointer text-red-700 focus:text-red-700 font-medium">
+                                                        <DropdownMenuItem onClick={() => handleDelete(user.id)} className="gap-2 cursor-pointer text-red-700 focus:text-red-700 font-medium">
                                                             <Trash2 className="h-4 w-4" /> Delete Account
                                                         </DropdownMenuItem>
                                                     </DropdownMenuContent>

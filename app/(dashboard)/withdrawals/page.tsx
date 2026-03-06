@@ -15,14 +15,14 @@ import {
 } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import { AddBankAccountModal } from "@/components/withdrawals/add-bank-account-modal"
-import { getBankAccounts, deleteBankAccount, getProfile, requestWithdrawal } from "@/app/actions/withdrawals"
+import { getBankAccounts, deleteBankAccount, getProfile, requestWithdrawal, getBalance, getWithdrawals } from "@/app/actions/withdrawals"
 import { useToast } from "@/hooks/use-toast"
 
 export default function WithdrawalsPage() {
     const [withdrawals, setWithdrawals] = useState<any[]>([])
     const [bankAccounts, setBankAccounts] = useState<any[]>([])
     const [loading, setLoading] = useState(true)
-    const [balance, setBalance] = useState(2450000) // Mock balance for now
+    const [balance, setBalance] = useState(0)
     const [landlordName, setLandlordName] = useState<string>("")
     const [amount, setAmount] = useState<string>("")
     const [selectedAccount, setSelectedAccount] = useState<string>("")
@@ -43,6 +43,14 @@ export default function WithdrawalsPage() {
             const profile = await getProfile()
             if (profile) {
                 setLandlordName(profile.fullname)
+            }
+
+            const { balance } = await getBalance()
+            setBalance(balance || 0)
+
+            const { data: withdrawalsData } = await getWithdrawals()
+            if (withdrawalsData) {
+                setWithdrawals(withdrawalsData)
             }
         } catch (error) {
             console.error("Error fetching data:", error)
@@ -99,7 +107,7 @@ export default function WithdrawalsPage() {
                     description: "Withdrawal request submitted successfully."
                 })
                 setAmount("")
-                // In a real app, refresh withdrawal list here
+                fetchData() // Refresh withdrawal list and balance
             }
         } catch (error) {
             toast({
@@ -294,33 +302,29 @@ export default function WithdrawalsPage() {
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                <TableRow>
-                                    <TableCell className="font-mono text-xs">WD-A2B4-7X</TableCell>
-                                    <TableCell className="font-bold">₦500,000</TableCell>
-                                    <TableCell>Oct 24, 2023</TableCell>
-                                    <TableCell>Zenith Bank</TableCell>
-                                    <TableCell>
-                                        <Badge className="bg-green-100 text-green-700 hover:bg-green-200 border-none">Completed</Badge>
-                                    </TableCell>
-                                </TableRow>
-                                <TableRow>
-                                    <TableCell className="font-mono text-xs">WD-9Z1M-2K</TableCell>
-                                    <TableCell className="font-bold">₦250,000</TableCell>
-                                    <TableCell>Oct 12, 2023</TableCell>
-                                    <TableCell>Zenith Bank</TableCell>
-                                    <TableCell>
-                                        <Badge className="bg-green-100 text-green-700 hover:bg-green-200 border-none">Completed</Badge>
-                                    </TableCell>
-                                </TableRow>
-                                <TableRow>
-                                    <TableCell className="font-mono text-xs">WD-4F8L-1P</TableCell>
-                                    <TableCell className="font-bold">₦120,000</TableCell>
-                                    <TableCell>Sep 28, 2023</TableCell>
-                                    <TableCell>Zenith Bank</TableCell>
-                                    <TableCell>
-                                        <Badge className="bg-green-100 text-green-700 hover:bg-green-200 border-none">Completed</Badge>
-                                    </TableCell>
-                                </TableRow>
+                                {withdrawals.length > 0 ? withdrawals.map((wd: any) => (
+                                    <TableRow key={wd.id}>
+                                        <TableCell className="font-mono text-xs">{wd.reference}</TableCell>
+                                        <TableCell className="font-bold">₦{Number(wd.amount).toLocaleString()}</TableCell>
+                                        <TableCell>{new Date(wd.created_at).toLocaleDateString()}</TableCell>
+                                        <TableCell>{wd.bank_account?.bank_name || 'Removed Bank'}</TableCell>
+                                        <TableCell>
+                                            <Badge className={
+                                                wd.status === 'completed' ? "bg-green-100 text-green-700 hover:bg-green-200 border-none" :
+                                                    wd.status === 'failed' ? "bg-red-100 text-red-700 hover:bg-red-200 border-none" :
+                                                        "bg-orange-100 text-orange-700 hover:bg-orange-200 border-none"
+                                            }>
+                                                {wd.status.charAt(0).toUpperCase() + wd.status.slice(1)}
+                                            </Badge>
+                                        </TableCell>
+                                    </TableRow>
+                                )) : (
+                                    <TableRow>
+                                        <TableCell colSpan={5} className="text-center py-6 text-muted-foreground">
+                                            No withdrawal history found.
+                                        </TableCell>
+                                    </TableRow>
+                                )}
                             </TableBody>
                         </Table>
                     </div>

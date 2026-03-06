@@ -39,15 +39,30 @@ export async function addBankAccount(formData: FormData) {
         return { error: "Account number must be 10 digits." }
     }
 
-    // Insert into database
-    const { error } = await supabase.from("bank_accounts").insert({
-        landlord_id: user.id,
+    const { data: profile } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', user.id)
+        .single()
+
+    const role = profile?.role
+
+    const accountData: any = {
         bank_name: bankName,
         bank_code: bankCode,
         account_number: accountNumber,
         account_name: accountName,
         is_primary: false,
-    })
+    }
+
+    if (role === 'service_provider') {
+        accountData.provider_id = user.id
+    } else {
+        accountData.landlord_id = user.id
+    }
+
+    // Insert into database
+    const { error } = await supabase.from("bank_accounts").insert(accountData)
 
     if (error) {
         console.error("Error adding bank account:", error)
@@ -80,10 +95,19 @@ export async function getBankAccounts() {
         return { error: "User not authenticated" }
     }
 
+    const { data: profile } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', user.id)
+        .single()
+
+    const role = profile?.role
+    const idField = role === 'service_provider' ? 'provider_id' : 'landlord_id'
+
     const { data, error } = await supabase
         .from("bank_accounts")
         .select("*")
-        .eq("landlord_id", user.id)
+        .eq(idField, user.id)
         .order("created_at", { ascending: false })
 
     if (error) {
@@ -117,11 +141,20 @@ export async function deleteBankAccount(id: string) {
         return { error: "User not authenticated" }
     }
 
+    const { data: profile } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', user.id)
+        .single()
+
+    const role = profile?.role
+    const idField = role === 'service_provider' ? 'provider_id' : 'landlord_id'
+
     const { error } = await supabase
         .from("bank_accounts")
         .delete()
         .eq("id", id)
-        .eq("landlord_id", user.id)
+        .eq(idField, user.id)
 
     if (error) {
         console.error("Error deleting bank account:", error)
@@ -195,18 +228,53 @@ export async function requestWithdrawal(amount: number, bankAccountId: string) {
         return { error: "You must be logged in to request a withdrawal." }
     }
 
-    // Check balance (Mock for now, should verify available funds)
-    // Assuming balance check passed on client or will be checked by trigger/backend logic
+    const { data: profile } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', user.id)
+        .single()
+
+    const role = profile?.role
+
+    // Check balance
+    let hasSufficientBalance = false
+
+    if (role === 'service_provider') {
+        const { data: wallet } = await supabase
+            .from('provider_wallets')
+            .select('balance')
+            .eq('provider_id', user.id)
+            .single()
+        hasSufficientBalance = wallet ? Number(wallet.balance) >= amount : false
+    } else {
+        const { data: wallet } = await supabase
+            .from('landlord_wallets')
+            .select('balance')
+            .eq('landlord_id', user.id)
+            .single()
+        hasSufficientBalance = wallet ? Number(wallet.balance) >= amount : false
+    }
+
+    if (!hasSufficientBalance) {
+        return { error: "Insufficient wallet balance." }
+    }
+
+    const withdrawalData: any = {
+        amount: amount,
+        bank_account_id: bankAccountId,
+        status: 'pending',
+        reference: `WD-${Math.random().toString(36).substring(2, 9).toUpperCase()}`
+    }
+
+    if (role === 'service_provider') {
+        withdrawalData.provider_id = user.id
+    } else {
+        withdrawalData.landlord_id = user.id
+    }
 
     const { error } = await supabase
         .from("withdrawals")
-        .insert({
-            landlord_id: user.id,
-            amount: amount,
-            bank_account_id: bankAccountId,
-            status: 'pending',
-            reference: `WD-${Math.random().toString(36).substring(2, 9).toUpperCase()}` // Simple mock ref
-        })
+        .insert(withdrawalData)
 
     if (error) {
         console.error("Error requesting withdrawal:", error)
@@ -214,4 +282,98 @@ export async function requestWithdrawal(amount: number, bankAccountId: string) {
     }
 
     return { success: true }
+}
+
+export async function getBalance() {
+    const cookieStore = await cookies()
+
+    const supabase = createServerClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+        {
+            cookies: {
+                get(name: string) {
+                    return cookieStore.get(name)?.value
+                },
+            },
+        }
+    )
+
+    const {
+        data: { user },
+    } = await supabase.auth.getUser()
+
+    if (!user) {
+        return { balance: 0 }
+    }
+
+    const { data: profile } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', user.id)
+        .single()
+
+    const role = profile?.role
+
+    if (role === 'service_provider') {
+        const { data: wallet } = await supabase
+            .from('provider_wallets')
+            .select('balance')
+            .eq('provider_id', user.id)
+            .single()
+        return { balance: wallet ? Number(wallet.balance) : 0 }
+    } else {
+        const { data: wallet } = await supabase
+            .from('landlord_wallets')
+            .select('balance')
+            .eq('landlord_id', user.id)
+            .single()
+        return { balance: wallet ? Number(wallet.balance) : 0 }
+    }
+}
+
+export async function getWithdrawals() {
+    const cookieStore = await cookies()
+
+    const supabase = createServerClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+        {
+            cookies: {
+                get(name: string) {
+                    return cookieStore.get(name)?.value
+                },
+            },
+        }
+    )
+
+    const {
+        data: { user },
+    } = await supabase.auth.getUser()
+
+    if (!user) {
+        return { data: [] }
+    }
+
+    const { data: profile } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', user.id)
+        .single()
+
+    const role = profile?.role
+    const idField = role === 'service_provider' ? 'provider_id' : 'landlord_id'
+
+    const { data, error } = await supabase
+        .from('withdrawals')
+        .select(`*, bank_account:bank_accounts(bank_name)`)
+        .eq(idField, user.id)
+        .order('created_at', { ascending: false })
+
+    if (error) {
+        console.error("Error fetching withdrawals:", error)
+        return { data: [] }
+    }
+
+    return { data: data || [] }
 }

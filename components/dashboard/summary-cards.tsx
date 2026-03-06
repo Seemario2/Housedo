@@ -27,10 +27,10 @@ export function SummaryCard({
     iconClassName
 }: SummaryCardProps) {
     return (
-        <Card className={cn("border-none shadow-sm transition-all hover:shadow-md overflow-hidden", className)}>
+        <Card className={cn("border-none shadow-sm transition-all duration-300 hover:shadow-lg hover:-translate-y-1 overflow-hidden group", className)}>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-wider">{title}</CardTitle>
-                <div className={cn("p-2 rounded-lg bg-gray-100 dark:bg-gray-800", iconClassName)}>
+                <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-wider group-hover:text-foreground transition-colors">{title}</CardTitle>
+                <div className={cn("p-2 rounded-lg bg-gray-100 dark:bg-gray-800 transition-all duration-300 group-hover:scale-110 group-hover:shadow-md", iconClassName)}>
                     <Icon className="h-4 w-4" />
                 </div>
             </CardHeader>

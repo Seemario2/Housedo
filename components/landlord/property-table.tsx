@@ -45,6 +45,10 @@ export function PropertyTable({ landlordId }: PropertyTableProps) {
     const [loading, setLoading] = useState(true)
     const [editingProperty, setEditingProperty] = useState<Property | null>(null)
     const [isDialogOpen, setIsDialogOpen] = useState(false)
+    const [page, setPage] = useState(1)
+    const [pageSize, setPageSize] = useState(10)
+    const [totalCount, setTotalCount] = useState(0)
+    const [statusFilter, setStatusFilter] = useState("all")
 
     useEffect(() => {
         const controller = new AbortController()
@@ -83,7 +87,7 @@ export function PropertyTable({ landlordId }: PropertyTableProps) {
                 supabase.removeChannel(channel)
             }
         }
-    }, [landlordId])
+    }, [landlordId, page, pageSize, statusFilter])
 
     const fetchProperties = async (signal?: AbortSignal) => {
         setLoading(true)
@@ -101,14 +105,23 @@ export function PropertyTable({ landlordId }: PropertyTableProps) {
                             name
                         )
                     )
-                `)
+                `, { count: 'exact' })
                 .eq('landlord_id', landlordId)
+                .order('created_at', { ascending: false })
+
+            if (statusFilter !== 'all') {
+                query = query.eq('status', statusFilter)
+            }
+
+            const from = (page - 1) * pageSize
+            const to = from + pageSize - 1
+            query = query.range(from, to)
 
             if (signal) {
                 query = query.abortSignal(signal)
             }
 
-            const { data, error } = await query
+            const { data, count, error } = await query
 
             if (error) {
                 if (!signal?.aborted) {
@@ -117,6 +130,7 @@ export function PropertyTable({ landlordId }: PropertyTableProps) {
                 }
             } else if (!signal?.aborted) {
                 setProperties(data as any)
+                if (count !== null) setTotalCount(count)
             }
         } catch (error) {
             if (!signal?.aborted) {
@@ -146,8 +160,24 @@ export function PropertyTable({ landlordId }: PropertyTableProps) {
 
     return (
         <Card>
-            <CardHeader>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0">
                 <CardTitle>Your Properties</CardTitle>
+                <div className="flex items-center space-x-2 text-sm">
+                    <span className="text-muted-foreground">Status:</span>
+                    <select
+                        className="bg-transparent border rounded-md p-1.5 focus:ring-2 focus:ring-blue-500 outline-none"
+                        value={statusFilter}
+                        onChange={(e) => {
+                            setStatusFilter(e.target.value)
+                            setPage(1)
+                        }}
+                    >
+                        <option value="all">All Properties</option>
+                        <option value="available">Available</option>
+                        <option value="rented">Rented</option>
+                        <option value="maintenance">Maintenance</option>
+                    </select>
+                </div>
             </CardHeader>
             <CardContent>
                 <Table>
@@ -194,29 +224,16 @@ export function PropertyTable({ landlordId }: PropertyTableProps) {
                                                 <Button variant="outline" size="sm" asChild>
                                                     <a href={`/properties/${prop.id}`}>View</a>
                                                 </Button>
-                                                <Dialog open={isDialogOpen && editingProperty?.id === prop.id} onOpenChange={(open) => {
-                                                    setIsDialogOpen(open)
-                                                    if (open) setEditingProperty(prop)
-                                                    else setEditingProperty(null)
-                                                }}>
-                                                    <DialogTrigger asChild>
-                                                        <Button variant="default" size="sm">Edit</Button>
-                                                    </DialogTrigger>
-                                                    <DialogContent className="sm:max-w-[500px]">
-                                                        <DialogHeader>
-                                                            <DialogTitle>Edit Property</DialogTitle>
-                                                            <DialogDescription>
-                                                                Make changes to your property listing here.
-                                                            </DialogDescription>
-                                                        </DialogHeader>
-                                                        {editingProperty && (
-                                                            <PropertyEditForm
-                                                                property={editingProperty}
-                                                                onSuccess={handleEditSuccess}
-                                                            />
-                                                        )}
-                                                    </DialogContent>
-                                                </Dialog>
+                                                <Button
+                                                    variant="default"
+                                                    size="sm"
+                                                    onClick={() => {
+                                                        setEditingProperty(prop)
+                                                        setIsDialogOpen(true)
+                                                    }}
+                                                >
+                                                    Edit
+                                                </Button>
                                             </div>
                                         </TableCell>
                                     </TableRow>
@@ -225,6 +242,52 @@ export function PropertyTable({ landlordId }: PropertyTableProps) {
                         )}
                     </TableBody>
                 </Table>
+
+                {/* Pagination Controls */}
+                <div className="flex items-center justify-between mt-6">
+                    <div className="text-sm text-muted-foreground">
+                        Showing {properties.length === 0 ? 0 : (page - 1) * pageSize + 1} to {Math.min(page * pageSize, totalCount)} of {totalCount} properties
+                    </div>
+                    <div className="flex space-x-2">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setPage(p => Math.max(1, p - 1))}
+                            disabled={page === 1}
+                        >
+                            Previous
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setPage(p => p + 1)}
+                            disabled={page * pageSize >= totalCount}
+                        >
+                            Next
+                        </Button>
+                    </div>
+                </div>
+
+                {/* Global Edit Dialog */}
+                <Dialog open={isDialogOpen} onOpenChange={(open) => {
+                    setIsDialogOpen(open)
+                    if (!open) setEditingProperty(null)
+                }}>
+                    <DialogContent className="sm:max-w-[500px]">
+                        <DialogHeader>
+                            <DialogTitle>Edit Property</DialogTitle>
+                            <DialogDescription>
+                                Make changes to your property listing here.
+                            </DialogDescription>
+                        </DialogHeader>
+                        {editingProperty && (
+                            <PropertyEditForm
+                                property={editingProperty}
+                                onSuccess={handleEditSuccess}
+                            />
+                        )}
+                    </DialogContent>
+                </Dialog>
             </CardContent>
         </Card>
     )

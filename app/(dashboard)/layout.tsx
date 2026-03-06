@@ -61,7 +61,7 @@ export default function DashboardLayout({
                     }
                 }
             } catch (error: any) {
-                if (error.name === 'AbortError' || error.message === 'Fetch is aborted' || controller.signal.aborted) return
+                if (error?.name === 'AbortError' || error?.message?.includes('aborted') || error?.message?.includes('AbortError') || controller?.signal?.aborted) return
                 console.error("Error fetching user data:", JSON.stringify(error, null, 2))
             }
         }
@@ -113,10 +113,10 @@ export default function DashboardLayout({
     return (
         <ChatProvider>
             <DashboardGuard>
-                <div className="flex min-h-screen bg-gray-50 dark:bg-gray-900/50">
+                <div className="flex min-h-screen bg-[#f8fafc] dark:bg-[#0f172a]">
                     <CallModal />
                     {/* Desktop Sidebar */}
-                    <aside className="fixed inset-y-0 left-0 z-50 hidden w-64 border-r bg-white dark:bg-gray-950 md:block">
+                    <aside className="fixed inset-y-0 left-0 z-50 hidden w-64 border-r border-gray-200/60 dark:border-gray-800/60 bg-white dark:bg-gray-950 md:block shadow-[1px_0_10px_rgba(0,0,0,0.02)]">
                         <div className="flex h-16 items-center border-b px-6">
                             <Link href="/" className="flex items-center gap-2">
                                 <Building2 className="h-6 w-6 text-blue-600" />
@@ -136,7 +136,7 @@ export default function DashboardLayout({
                     {/* Main Content Area */}
                     <div className="flex flex-1 flex-col md:pl-64">
                         <SiteHeader />
-                        <main className="flex-1 p-4 md:p-8 pb-24 md:pb-8">
+                        <main className="flex-1 p-4 md:p-8 pb-24 md:pb-12 max-w-7xl mx-auto w-full">
                             {userRole === 'service_provider' && providerStatus === 'pending' ? (
                                 <div className="flex flex-col items-center justify-center min-h-[60vh] text-center max-w-2xl mx-auto space-y-6">
                                     <div className="h-24 w-24 rounded-full bg-blue-50 flex items-center justify-center animate-pulse">

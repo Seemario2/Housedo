@@ -59,7 +59,7 @@ function ListingsContent() {
                 setProperties(data || [])
             }
         } catch (error: any) {
-            if (error.name === 'AbortError' || error.message === 'Fetch is aborted') return
+            if (error?.name === 'AbortError' || error?.message?.includes('aborted') || error?.message?.includes('AbortError')) return
             console.error("Error fetching properties:", error)
         } finally {
             if (!signal?.aborted) {

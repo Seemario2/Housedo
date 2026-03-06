@@ -49,7 +49,9 @@ export default function AdminDashboardPage() {
                     supabase.from('properties').select('*', { count: 'exact', head: true }).abortSignal(signal),
                     supabase.from('rentals').select('*', { count: 'exact', head: true }).eq('status', 'active').abortSignal(signal),
                     supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('is_verified', false).abortSignal(signal),
-                    supabase.from('withdrawals').select('*', { count: 'exact', head: true }).eq('status', 'pending').abortSignal(signal)
+                    supabase.from('withdrawals').select('*', { count: 'exact', head: true }).eq('status', 'pending').abortSignal(signal),
+                    supabase.from('wallets').select('balance').abortSignal(signal),
+                    supabase.from('accounts').select('balance').eq('code', '4001').abortSignal(signal).single()
                 ]
 
                 const results = await Promise.all(queries)
@@ -62,8 +64,8 @@ export default function AdminDashboardPage() {
                         providers: results[3].count || 0,
                         properties: results[4].count || 0,
                         activeRentals: results[5].count || 0,
-                        totalBalance: 0,
-                        platformRevenue: 0,
+                        totalBalance: (results[8].data as any[])?.reduce((acc, w) => acc + (Number(w.balance) || 0), 0) || 0,
+                        platformRevenue: (results[9].data as any)?.balance || 0,
                         pendingKYC: results[6].count || 0,
                         pendingWithdrawals: results[7].count || 0
                     })

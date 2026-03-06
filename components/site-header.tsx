@@ -7,6 +7,7 @@ import { Building2, Search, Bell, User, ShieldCheck } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { MobileNav } from "@/components/mobile-nav"
+import { NotificationsDropdown } from "@/components/notifications/notifications-dropdown"
 import { supabase } from "@/lib/supabase"
 import { cn } from "@/lib/utils"
 
@@ -56,7 +57,7 @@ export function SiteHeader({ hideNav = false }: SiteHeaderProps) {
                     }
                 }
             } catch (error: any) {
-                if (error.name === 'AbortError' || error.message === 'Fetch is aborted') return
+                if (error?.name === 'AbortError' || error?.message?.includes('aborted') || error?.message?.includes('AbortError')) return
                 if (error.name === 'AuthSessionMissingError') return
                 console.error("Error fetching profile:", JSON.stringify(error, null, 2))
             }
@@ -82,7 +83,7 @@ export function SiteHeader({ hideNav = false }: SiteHeaderProps) {
         <header className={cn(
             "sticky top-0 z-40 w-full border-b transition-colors",
             isDashboard
-                ? "bg-white/80 dark:bg-gray-950/80 backdrop-blur-md border-gray-200 dark:border-gray-800"
+                ? "bg-white/70 dark:bg-gray-950/70 backdrop-blur-xl border-gray-200 dark:border-gray-800/60"
                 : "bg-gray-900 text-white border-gray-800"
         )}>
             <div className="container flex h-16 items-center justify-between">
@@ -117,10 +118,7 @@ export function SiteHeader({ hideNav = false }: SiteHeaderProps) {
                     {!hideNav && (
                         <nav className="flex items-center space-x-4">
                             {isDashboard && (
-                                <Button variant="ghost" size="icon" className={cn("relative", isDashboard ? "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800" : "text-white hover:bg-gray-800")}>
-                                    <Bell className="h-5 w-5" />
-                                    <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-red-500 border-2 border-white dark:border-gray-950"></span>
-                                </Button>
+                                <NotificationsDropdown />
                             )}
 
                             {!isDashboard && profile && (
@@ -150,11 +148,11 @@ export function SiteHeader({ hideNav = false }: SiteHeaderProps) {
                                             {profile.role}
                                         </span>
                                     </div>
-                                    <div className="h-9 w-9 rounded-full overflow-hidden border-2 border-blue-500/20 group-hover:border-blue-500 transition-all flex items-center justify-center bg-gray-100 dark:bg-gray-800">
+                                    <div className="h-9 w-9 rounded-full overflow-hidden border-2 border-blue-500/20 group-hover:border-blue-500 group-hover:shadow-[0_0_10px_rgba(59,130,246,0.5)] transition-all duration-300 flex items-center justify-center bg-gray-100 dark:bg-gray-800">
                                         {profile.profile_image_url ? (
-                                            <img src={profile.profile_image_url} alt="Profile" className="h-full w-full object-cover" />
+                                            <img src={profile.profile_image_url} alt="Profile" className="h-full w-full object-cover group-hover:scale-110 transition-transform duration-300" />
                                         ) : (
-                                            <User className={cn("h-5 w-5", isDashboard ? "text-gray-400" : "text-gray-400")} />
+                                            <User className={cn("h-5 w-5 group-hover:scale-110 transition-transform duration-300", isDashboard ? "text-gray-400" : "text-gray-400")} />
                                         )}
                                     </div>
                                 </Link>

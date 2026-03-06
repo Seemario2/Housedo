@@ -9,7 +9,9 @@ import {
     MessageSquare,
     Settings,
     Building,
-    PlusCircle
+    PlusCircle,
+    Search,
+    ClipboardList
 } from "lucide-react"
 
 interface BottomNavProps {
@@ -19,19 +21,33 @@ interface BottomNavProps {
 export function BottomNav({ userRole }: BottomNavProps) {
     const pathname = usePathname()
 
-    const items = userRole === 'tenant' ? [
+    const tenantItems = [
         { title: "Home", href: "/dashboard", icon: LayoutDashboard },
         { title: "Wallet", href: "/wallet", icon: Wallet },
         { title: "Pay", href: "/pay-bills", icon: PlusCircle },
         { title: "Chat", href: "/messages", icon: MessageSquare },
         { title: "Settings", href: "/settings", icon: Settings },
-    ] : [
+    ]
+
+    const landlordItems = [
         { title: "Home", href: "/dashboard", icon: LayoutDashboard },
         { title: "Properties", href: "/properties", icon: Building },
         { title: "Add", href: "/properties/new", icon: PlusCircle },
         { title: "Chat", href: "/messages", icon: MessageSquare },
         { title: "Settings", href: "/settings", icon: Settings },
     ]
+
+    const providerItems = [
+        { title: "Home", href: "/dashboard", icon: LayoutDashboard },
+        { title: "Find Jobs", href: "/maintenance/available", icon: Search },
+        { title: "My Jobs", href: "/maintenance/assigned", icon: ClipboardList },
+        { title: "Chat", href: "/messages", icon: MessageSquare },
+        { title: "Settings", href: "/settings", icon: Settings },
+    ]
+
+    let items = landlordItems // default
+    if (userRole === 'tenant') items = tenantItems
+    if (userRole === 'service_provider') items = providerItems
 
     return (
         <div className="fixed bottom-0 left-0 z-50 w-full h-16 bg-white border-t border-gray-200 dark:bg-gray-950 dark:border-gray-800 md:hidden">

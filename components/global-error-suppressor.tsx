@@ -10,8 +10,10 @@ export function GlobalErrorSuppressor() {
             const abortRegex = /signal is aborted|aborterror|fetch is aborted|aborted without reason/i
 
             if (typeof msg === 'string') return abortRegex.test(msg)
-            if (msg instanceof Error) return msg.name === 'AbortError' || abortRegex.test(msg.message)
-            if (typeof msg === 'object' && msg !== null) {
+            if (msg && typeof msg === 'object') {
+                if (msg.name === 'AbortError') return true;
+                if (typeof msg.message === 'string' && abortRegex.test(msg.message)) return true;
+                if (msg.error && isAbortError(msg.error)) return true;
                 try {
                     return abortRegex.test(JSON.stringify(msg))
                 } catch {

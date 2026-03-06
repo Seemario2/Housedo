@@ -11,7 +11,8 @@ import {
     DollarSign,
     Activity,
     ChevronRight,
-    Search
+    Search,
+    Wallet
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
@@ -25,7 +26,7 @@ export function ProviderDashboard({ userId }: ProviderDashboardProps) {
     const [stats, setStats] = useState({
         completedJobs: 0,
         activeJobs: 0,
-        pendingQuotes: 0,
+        balance: 0,
         rating: 0,
     })
     const [loading, setLoading] = useState(true)
@@ -53,16 +54,17 @@ export function ProviderDashboard({ userId }: ProviderDashboardProps) {
                         .eq('provider_id', providerData.id)
                         .in('status', ['assigned', 'in_progress'])
 
-                    const { count: pendingCount } = await supabase
-                        .from('repair_quotes')
-                        .select('*', { count: 'exact', head: true })
+                    // Fetch Provider Wallet Balance
+                    const { data: walletData } = await supabase
+                        .from('provider_wallets')
+                        .select('balance')
                         .eq('provider_id', providerData.id)
-                        .eq('status', 'pending')
+                        .single()
 
                     setStats({
                         completedJobs: providerData.total_jobs_completed || 0,
                         activeJobs: activeCount || 0,
-                        pendingQuotes: pendingCount || 0,
+                        balance: walletData?.balance || 0,
                         rating: providerData.rating || 0,
                     })
 
@@ -111,6 +113,11 @@ export function ProviderDashboard({ userId }: ProviderDashboardProps) {
                     <p className="text-muted-foreground">Welcome back! Manage your jobs and track your earnings.</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
+                    <Link href="/withdrawals">
+                        <Button variant="outline" className="border-green-200 text-green-700 hover:bg-green-50">
+                            <Wallet className="h-4 w-4 mr-2" /> Withdrawals
+                        </Button>
+                    </Link>
                     <Link href="/maintenance/available">
                         <Button className="bg-blue-600 hover:bg-blue-700">
                             <Search className="h-4 w-4 mr-2" /> Find Jobs
@@ -135,11 +142,11 @@ export function ProviderDashboard({ userId }: ProviderDashboardProps) {
                     iconClassName="text-orange-600"
                 />
                 <SummaryCard
-                    title="Pending Quotes"
-                    value={stats.pendingQuotes.toString()}
-                    description="Bids awaiting decision"
-                    icon={Activity}
-                    iconClassName="text-purple-600"
+                    title="Available Earnings"
+                    value={`₦${stats.balance.toLocaleString()}`}
+                    description="Ready to withdraw"
+                    icon={DollarSign}
+                    iconClassName="text-green-600"
                 />
                 <SummaryCard
                     title="Average Rating"

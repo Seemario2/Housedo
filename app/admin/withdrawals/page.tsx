@@ -28,15 +28,14 @@ export default function AdminWithdrawalsPage() {
     const fetchWithdrawals = async () => {
         setLoading(true)
         try {
-            const { data, error } = await supabase
-                .from('withdrawals')
-                .select(`*, landlord:profiles (name, email)`)
-                .order('created_at', { ascending: false })
+            const res = await fetch('/api/admin/withdrawals')
+            if (!res.ok) throw new Error("Failed to fetch withdrawals")
 
-            if (error) throw error
-            setWithdrawals(data || [])
-        } catch (error) {
-            console.error("Error fetching withdrawals:", error)
+            const data = await res.json()
+            setWithdrawals(data.withdrawals || [])
+        } catch (error: any) {
+            console.error("Error fetching withdrawals:", error.message)
+            alert("Failed to load withdrawals.")
         } finally {
             setLoading(false)
         }
@@ -46,19 +45,25 @@ export default function AdminWithdrawalsPage() {
         fetchWithdrawals()
     }, [])
 
-    const handleReview = async (withdrawal: any, status: 'success' | 'failed') => {
+    const handleReview = async (withdrawal: any, status: 'approved' | 'rejected') => {
+        if (!confirm(`Are you sure you want to mark this withdrawal as ${status.toUpperCase()}?`)) return
         setProcessingId(withdrawal.id)
         try {
-            const { error } = await supabase
-                .from('withdrawals')
-                .update({ status })
-                .eq('id', withdrawal.id)
+            const res = await fetch('/api/admin/withdrawals/process', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    withdrawalId: withdrawal.id,
+                    status,
+                    landlordId: withdrawal.landlord_id,
+                    amount: withdrawal.amount
+                })
+            })
 
-            if (error) throw error
+            const data = await res.json()
+            if (!res.ok) throw new Error(data.error || "Failed to process.")
 
-            // In a real app, if failed, you'd refund the landlord's wallet balance
-
-            alert(`Withdrawal marked as ${status}`)
+            alert(data.message)
             fetchWithdrawals()
         } catch (error: any) {
             alert(error.message || "Failed to update withdrawal")
@@ -104,14 +109,14 @@ export default function AdminWithdrawalsPage() {
                 <Card className="border-none shadow-sm bg-white dark:bg-gray-950">
                     <CardContent className="p-6">
                         <CheckCircle className="h-6 w-6 mb-2 text-green-500" />
-                        <div className="text-2xl font-bold">₦{withdrawals.filter(w => w.status === 'success').reduce((acc, w) => acc + w.amount, 0).toLocaleString()}</div>
+                        <div className="text-2xl font-bold">₦{withdrawals.filter(w => w.status === 'approved').reduce((acc, w) => acc + w.amount, 0).toLocaleString()}</div>
                         <div className="text-xs text-muted-foreground">Total Paid Out</div>
                     </CardContent>
                 </Card>
                 <Card className="border-none shadow-sm bg-white dark:bg-gray-950">
                     <CardContent className="p-6">
                         <AlertCircle className="h-6 w-6 mb-2 text-red-500" />
-                        <div className="text-2xl font-bold">₦{withdrawals.filter(w => w.status === 'failed').reduce((acc, w) => acc + w.amount, 0).toLocaleString()}</div>
+                        <div className="text-2xl font-bold">₦{withdrawals.filter(w => w.status === 'rejected').reduce((acc, w) => acc + w.amount, 0).toLocaleString()}</div>
                         <div className="text-xs text-muted-foreground">Rejected/Failed</div>
                     </CardContent>
                 </Card>
@@ -161,7 +166,7 @@ export default function AdminWithdrawalsPage() {
                                                 )}
                                             </td>
                                             <td className="px-6 py-4">
-                                                <Badge variant={w.status === 'success' ? 'default' : w.status === 'failed' ? 'destructive' : 'outline'}>
+                                                <Badge variant={w.status === 'approved' ? 'default' : w.status === 'rejected' ? 'destructive' : 'outline'}>
                                                     {w.status}
                                                 </Badge>
                                             </td>
@@ -172,7 +177,7 @@ export default function AdminWithdrawalsPage() {
                                                             variant="ghost"
                                                             size="sm"
                                                             className="text-red-600 hover:bg-red-50 h-8 px-2"
-                                                            onClick={() => handleReview(w, 'failed')}
+                                                            onClick={() => handleReview(w, 'rejected')}
                                                             disabled={processingId === w.id}
                                                         >
                                                             <XCircle className="h-4 w-4" />
@@ -181,11 +186,11 @@ export default function AdminWithdrawalsPage() {
                                                             variant="outline"
                                                             size="sm"
                                                             className="text-white bg-green-600 hover:bg-green-700 h-8 px-3 gap-1 border-none"
-                                                            onClick={() => handleReview(w, 'success')}
+                                                            onClick={() => handleReview(w, 'approved')}
                                                             disabled={processingId === w.id}
                                                         >
                                                             {processingId === w.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <CheckCircle className="h-3 w-3" />}
-                                                            Confirm Payment
+                                                            Approve Payment
                                                         </Button>
                                                     </div>
                                                 )}

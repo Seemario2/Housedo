@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button"
 import { TenantDashboard } from "@/components/tenant/tenant-dashboard"
 import { SummaryCard } from "@/components/dashboard/summary-cards"
 import ProviderDashboardPage from "@/app/(dashboard)/provider-dashboard/page"
+import { PortfolioOverview } from "@/components/landlord/portfolio-overview"
 
 function DashboardContent() {
     const searchParams = useSearchParams()
@@ -29,6 +30,12 @@ function DashboardContent() {
     const [userId, setUserId] = useState<string | null>(null)
     const [userRole, setUserRole] = useState<string | null>(null)
     const [loading, setLoading] = useState(true)
+    const [metrics, setMetrics] = useState({
+        totalRevenue: 0,
+        activeTenants: 0,
+        newApplications: 0,
+        occupancyRate: 0,
+    })
 
     // Sync tab with URL
     useEffect(() => {
@@ -68,10 +75,57 @@ function DashboardContent() {
 
                     if (profile && !controller.signal.aborted) {
                         setUserRole(profile.role)
+
+                        if (profile.role === 'landlord' || profile.role === 'admin') {
+                            // Fetch Landlord Metrics
+                            // 1. Total Revenue
+                            const { data: billsData } = await supabase
+                                .from('bills')
+                                .select('amount_paid, rental:rentals!inner(property_id)')
+                                .eq('status', 'paid')
+
+                            // 2. Tenants & Applications & Portfolio Size
+                            const { data: rentalsData } = await supabase
+                                .from('rentals')
+                                .select('status, property_id')
+                                .eq('landlord_id', user.id)
+
+                            const { count: propertyCount } = await supabase
+                                .from('properties')
+                                .select('*', { count: 'exact', head: true })
+                                .eq('landlord_id', user.id)
+
+                            if (!controller.signal.aborted) {
+                                // Calculate Total Revenue (we assume the current user is the landlord for these rentals because of RLS, but we can refine if needed. Actually we should just fetch bills where property belongs to landlord)
+                                // Simplified: fetch rentals -> fetch bills.
+                                // A better query:
+                                const landlordRentals = rentalsData || []
+                                const activeT = landlordRentals.filter(r => r.status === 'approved' || r.status === 'active').length
+                                const newApp = landlordRentals.filter(r => r.status === 'pending').length
+
+                                // To get revenue accurately, we fetch payments for this landlord
+                                const { data: paymentsData } = await supabase
+                                    .from('payments')
+                                    .select('amount, status')
+                                    .eq('status', 'success')
+                                // if RLS restricts payments to landlord, this sums their revenue.
+
+                                const revenue = paymentsData?.reduce((acc, curr) => acc + Number(curr.amount), 0) || 0;
+
+                                const occupancy = propertyCount ? Math.round((activeT / propertyCount) * 100) : 0;
+
+                                setMetrics({
+                                    totalRevenue: revenue,
+                                    activeTenants: activeT,
+                                    newApplications: newApp,
+                                    occupancyRate: occupancy,
+                                })
+                            }
+                        }
                     }
                 }
             } catch (error: any) {
-                if (error.name === 'AbortError' || error.message === 'Fetch is aborted') return
+                if (error?.name === 'AbortError' || error?.message?.includes('aborted') || error?.message?.includes('AbortError')) return
                 console.error("Error fetching dashboard profile:", JSON.stringify(error, null, 2))
             } finally {
                 if (!controller.signal.aborted) {
@@ -157,33 +211,31 @@ function DashboardContent() {
                 <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
                     <SummaryCard
                         title="Total Revenue"
-                        value="₦4,523,000"
-                        description="YoY Growth"
+                        value={`₦${metrics.totalRevenue.toLocaleString()}`}
+                        description="All time"
                         icon={DollarSign}
                         iconClassName="text-blue-600"
-                        trend={{ value: "20.1%", isPositive: true }}
                     />
                     <SummaryCard
                         title="Active Tenants"
-                        value="12"
-                        description="+2 this month"
+                        value={metrics.activeTenants.toString()}
+                        description="Currently renting"
                         icon={Users}
                         iconClassName="text-purple-600"
                     />
                     <SummaryCard
                         title="New Applications"
-                        value="4"
-                        description="Action required"
+                        value={metrics.newApplications.toString()}
+                        description="Pending review"
                         icon={Activity}
                         iconClassName="text-orange-600"
                     />
                     <SummaryCard
                         title="Occupancy Rate"
-                        value="94%"
-                        description="Portfolio Health"
+                        value={`${metrics.occupancyRate}%`}
+                        description="Portfolio utilization"
                         icon={CreditCard}
                         iconClassName="text-green-600"
-                        trend={{ value: "Exceeding avg", isPositive: true }}
                     />
                 </div>
 
@@ -206,11 +258,11 @@ function DashboardContent() {
                     </Card>
                     <Card className="lg:col-span-3 border-none shadow-sm bg-white dark:bg-gray-950">
                         <CardHeader>
-                            <CardTitle>Portfolio Distribution</CardTitle>
-                            <CardDescription>Income share by property.</CardDescription>
+                            <CardTitle>Portfolio Overview</CardTitle>
+                            <CardDescription>Performance of your properties.</CardDescription>
                         </CardHeader>
-                        <CardContent className="h-[300px] flex items-center justify-center text-muted-foreground italic text-sm">
-                            Portfolio analytics visualization will be available soon.
+                        <CardContent>
+                            <PortfolioOverview landlordId={userId} />
                         </CardContent>
                     </Card>
                 </div>

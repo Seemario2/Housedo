@@ -22,14 +22,14 @@ interface PaymentModalProps {
 }
 
 export function PaymentModal({ open, onOpenChange, bill, walletBalance, onProcessPayment }: PaymentModalProps) {
-    if (!bill) return null
-
     const [paymentMethod, setPaymentMethod] = useState("card")
     const [amountType, setAmountType] = useState("full")
     const [customAmount, setCustomAmount] = useState<string>("")
     const [agreed, setAgreed] = useState(false)
     const [processing, setProcessing] = useState(false)
     const { toast } = useToast()
+
+    if (!bill) return null
 
     const outstandingAmount = bill.amount - (bill.amount_paid || 0)
 

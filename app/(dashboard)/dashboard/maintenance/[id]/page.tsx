@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { ArrowLeft, Calendar, FileText, Home, User } from "lucide-react"
+import { ArrowLeft, Calendar, FileText, Home, User, Loader2 } from "lucide-react"
 import Link from "next/link"
 import { MaintenanceStatusTimeline } from "@/components/maintenance/maintenance-status-timeline"
 import { MaintenanceCostManagement } from "@/components/maintenance/maintenance-cost-management"
@@ -27,6 +27,7 @@ export default function MaintenanceDetailsPage() {
     const [currentUser, setCurrentUser] = useState<any>(null)
     const [role, setRole] = useState<string>('')
     const [loading, setLoading] = useState(true)
+    const [processingPayment, setProcessingPayment] = useState(false)
 
     useEffect(() => {
         const fetchData = async () => {
@@ -125,6 +126,32 @@ export default function MaintenanceDetailsPage() {
         }
     }
 
+    const handleConfirmPayment = async () => {
+        if (!confirm("Are you sure you want to approve this work and pay the service provider? This will securely deduct the agreed amount from your wallet.")) return
+
+        setProcessingPayment(true)
+        try {
+            const res = await fetch('/api/landlord/maintenance/pay', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    requestId: request?.id,
+                    landlordId: currentUser.id
+                })
+            })
+
+            const data = await res.json()
+            if (!res.ok) throw new Error(data.error || "Payment failed")
+
+            alert(data.message)
+            window.location.reload()
+        } catch (error: any) {
+            alert(error.message)
+        } finally {
+            setProcessingPayment(false)
+        }
+    }
+
     if (loading) return <div className="p-8">Loading...</div>
     if (!request) return <div className="p-8">Request not found</div>
 
@@ -157,10 +184,11 @@ export default function MaintenanceDetailsPage() {
                         )}
                         {request.status === 'awaiting_landlord_confirmation' && (
                             <>
-                                <Button onClick={() => updateStatus('completed')}>
-                                    Approve Completion
+                                <Button onClick={handleConfirmPayment} disabled={processingPayment} className="bg-green-600 hover:bg-green-700">
+                                    {processingPayment ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                                    Confirm & Pay
                                 </Button>
-                                <Button variant="destructive" onClick={() => updateStatus('reopened')}>
+                                <Button variant="destructive" onClick={() => updateStatus('reopened')} disabled={processingPayment}>
                                     Reject Work
                                 </Button>
                             </>
@@ -276,7 +304,23 @@ export default function MaintenanceDetailsPage() {
                         isLandlord={isLandlord}
                     />
 
-                    {/* Add Images/Files section here if needed */}
+                    {request.proof_of_work_images && request.proof_of_work_images.length > 0 && (
+                        <Card>
+                            <CardHeader>
+                                <CardTitle className="text-lg">Proof of Work</CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <div className="grid grid-cols-2 gap-2">
+                                    {request.proof_of_work_images.map((url: string, idx: number) => (
+                                        <div key={idx} className="relative aspect-square rounded-md overflow-hidden bg-muted border">
+                                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                                            <img src={url} alt={`Proof of work ${idx + 1}`} className="object-cover w-full h-full" />
+                                        </div>
+                                    ))}
+                                </div>
+                            </CardContent>
+                        </Card>
+                    )}
                 </div>
             </div>
         </div>
